@@ -1,0 +1,13 @@
+{
+	"appId": "com.executivefunction.engine",
+	"appName": "Executive Function Engine",
+	"webDir": "dist",
+	"plugins": {
+		"GoogleAuth": {
+			"scopes": [
+				"profile",
+				"email"
+			]
+		}
+	}
+}

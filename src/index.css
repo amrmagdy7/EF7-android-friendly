@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@variant dark (&:where(.dark, [data-theme="dark"], .dark *, [data-theme="dark"] *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    /* Safe-area insets fall back to 0 when unsupported */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+
+  :root.dark,
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    /* Prevent Android over-scroll rubber-banding at the page level */
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 transition-colors duration-300;
+  }
+
+  .dark body,
+  [data-theme="dark"] body {
+    @apply bg-slate-950 text-slate-100;
+  }
+
+  /* Make all interactive controls snappy on Android (removes 300ms delay,
+     eliminates the grey highlight on tap) */
+  button,
+  a,
+  [role="button"],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer utilities {
+  /* Safe-area padding helpers — use these on fixed/sticky bars so nothing
+     hides under the Android status bar or gesture-navigation pill. */
+  .pt-safe   { padding-top: var(--safe-top); }
+  .pb-safe   { padding-bottom: var(--safe-bottom); }
+  .pl-safe   { padding-left: var(--safe-left); }
+  .pr-safe   { padding-right: var(--safe-right); }
+  .px-safe   { padding-left: var(--safe-left); padding-right: var(--safe-right); }
+  .mt-safe   { margin-top: var(--safe-top); }
+  .mb-safe   { margin-bottom: var(--safe-bottom); }
+
+  /* Guarantees a minimum 44px hit-area — Material and iOS both recommend
+     at least 44dp/48dp for comfortable touch targets. */
+  .tap-target { min-height: 44px; min-width: 44px; }
+
+  /* Momentum scrolling inside overflow containers */
+  .scroll-touch { -webkit-overflow-scrolling: touch; }
+}

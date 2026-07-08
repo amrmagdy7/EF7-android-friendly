@@ -1,0 +1,103 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npm run build
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Generate debug keystore if not present
+        run: |
+          if [ ! -f "android/app/debug.keystore" ]; then
+            echo "Generating new debug keystore..."
+            keytool -genkey -v -keystore "android/app/debug.keystore" \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass android -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US"
+          else
+            echo "Using existing debug keystore from repo"
+          fi
+
+      - name: Print SHA-1 and verify against google-services.json
+        run: |
+          echo "=========================================="
+          echo "CURRENT KEYSTORE SHA-1 FINGERPRINT:"
+          KS_SHA1=$(keytool -list -v -keystore "android/app/debug.keystore" \
+            -alias androiddebugkey -storepass android 2>/dev/null | \
+            grep -i "SHA1" | head -1 | sed 's/.*: //')
+          echo "$KS_SHA1"
+          echo ""
+          echo "EXPECTED SHA-1 (from google-services.json):"
+          GS_HASH=$(python3 -c "import json; d=json.load(open('android/app/google-services.json')); print(d['client'][0]['oauth_client'][0]['android_info']['certificate_hash'])" 2>/dev/null || echo "could not read")
+          echo "$GS_HASH"
+          EXPECTED=$(echo "$GS_HASH" | sed 's/\(..\)/\1:/g; s/:$//' | tr 'a-f' 'A-F')
+          CURRENT=$(echo "$KS_SHA1" | sed 's/\(..\)/\1:/g; s/:$//' | tr 'a-f' 'A-F')
+          echo ""
+          if [ "$EXPECTED" = "$CURRENT" ]; then
+            echo "✓ SHA-1 MATCHES! Google Sign-In should work."
+          else
+            echo "✗ SHA-1 MISMATCH!"
+            echo "  Current keystore: $CURRENT"
+            echo "  Firebase expects: $EXPECTED"
+            echo ""
+            echo "TO FIX: Add this SHA-1 to Firebase Console:"
+            echo "  $CURRENT"
+            echo "Then re-download google-services.json and place it at android/app/"
+          fi
+          echo "=========================================="
+
+      - name: Create ~/.android symlink for Gradle build
+        run: |
+          mkdir -p "$HOME/.android"
+          cp "android/app/debug.keystore" "$HOME/.android/debug.keystore"
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: executive-function-engine-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+
+      - name: Upload debug keystore (download once and commit to repo)
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-keystore
+          path: android/app/debug.keystore

@@ -1,0 +1,6 @@
+[
+	{
+		"pkg": "@southdevs/capacitor-google-auth",
+		"classpath": "com.codetrixstudio.capacitor.GoogleAuth.GoogleAuth"
+	}
+]
